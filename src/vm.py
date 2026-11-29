@@ -55,23 +55,27 @@ class VirtualMachine:
             raise VMError("Стек пуст")
         return self.stack.pop()
 
+    def read_operand(self):
+        """Снять адрес со стека и прочитать байт из общей памяти."""
+        address = self.pop()
+        if not 0 <= address < MEMORY_SIZE:
+            raise VMError(f"Адрес вне памяти: {address}")
+        return self.memory[address]
+
     def execute(self, fields):
-        """Выполнить базовую команду; унарный минус относится к этапу 4."""
+        """Выполнить команду над стеком и общей памятью."""
         opcode = fields["A"]
         if opcode == LOAD_CONST:
             self.stack.append(fields["B"])
         elif opcode == READ_MEM:
-            address = self.pop()
-            if not 0 <= address < MEMORY_SIZE:
-                raise VMError(f"Адрес вне памяти: {address}")
-            self.stack.append(self.memory[address])
+            self.stack.append(self.read_operand())
         elif opcode == WRITE_MEM:
             value = self.pop()
             if not 0 <= value <= BYTE_MAX:
                 raise VMError(f"Значение не помещается в байт: {value}")
             self.memory[fields["B"]] = value
         elif opcode == NEG:
-            raise VMError("Унарный минус будет реализован на этапе 4")
+            self.stack.append(-self.read_operand() & BYTE_MAX)
 
     def run(self):
         """Исполнять команды до достижения конца загруженного кода."""

@@ -57,6 +57,33 @@ class VirtualMachineTests(unittest.TestCase):
                 with self.assertRaises(VMError):
                     VirtualMachine(code).run()
 
+    def test_negation_byte_boundaries(self):
+        for original, expected in ((0, 0), (1, 255), (127, 129),
+                                   (128, 128), (129, 127), (255, 1)):
+            with self.subTest(original=original):
+                code = assemble(
+                    {"op": "load_const", "value": original},
+                    {"op": "write_mem", "address": 200},
+                    {"op": "load_const", "value": 200},
+                    {"op": "neg"},
+                    {"op": "write_mem", "address": 201},
+                    {"op": "load_const", "value": 201},
+                    {"op": "neg"},
+                )
+                vm = VirtualMachine(code)
+                vm.run()
+                self.assertEqual(vm.memory[200], original)
+                self.assertEqual(vm.memory[201], expected)
+                self.assertEqual(vm.stack, [original])
+
+    def test_negation_checks_address(self):
+        for address in (-1, MEMORY_SIZE):
+            with self.subTest(address=address):
+                vm = VirtualMachine(assemble({"op": "neg"}))
+                vm.stack.append(address)
+                with self.assertRaisesRegex(VMError, "Адрес вне памяти"):
+                    vm.run()
+
     def test_execution_errors(self):
         for commands in (
             [{"op": "read_mem"}],

@@ -40,6 +40,25 @@ class VmCliTests(unittest.TestCase):
             self.assertEqual(values[5:10], [0] * 5)
             self.assertEqual(values[10:], values[:5])
 
+    def test_negation_program_end_to_end(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary = Path(directory) / "negate.bin"
+            dump = Path(directory) / "negate.csv"
+            assembled = subprocess.run(
+                [str(ROOT / "run.sh"), str(ROOT / "examples/negate.json"),
+                 str(binary)], capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(assembled.returncode, 0, assembled.stderr)
+            result = self.run_vm(binary, dump, 200, 202)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            with dump.open(encoding="utf-8", newline="") as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertEqual(rows, [
+                {"address": "200", "value": "42"},
+                {"address": "201", "value": "214"},
+                {"address": "202", "value": "42"},
+            ])
+
     def test_invalid_range_and_execution_preserve_dump(self):
         with tempfile.TemporaryDirectory() as directory:
             binary = Path(directory) / "bad.bin"
